@@ -1,0 +1,960 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cold Chain — Tableau de bord IoT</title>
+  <style>
+    :root {
+      --bg: #eef2f7;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #dbe3ec;
+      --accent: #0f4c75;
+      --ok: #16a34a;
+      --warn: #dc2626;
+      --temp: #ea580c;
+      --hum: #0284c7;
+      --shadow: 0 4px 14px rgba(15, 23, 42, .06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      background: linear-gradient(135deg, #0b3d5c, #0f4c75);
+      color: #fff;
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, .15);
+    }
+    header .title { display: flex; align-items: center; gap: .75rem; }
+    header h1 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; }
+    header .subtitle { font-size: .8rem; opacity: .8; }
+    .header-right { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+    .archive-link {
+      background: #ffffff22;
+      color: #fff;
+      padding: .45rem .85rem;
+      border-radius: 8px;
+      font-size: .85rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid #ffffff44;
+    }
+    .archive-link:hover { background: #ffffff33; }
+    .status {
+      font-size: .82rem;
+      font-weight: 600;
+      padding: .35rem .75rem;
+      border-radius: 999px;
+      background: #1e6a8c;
+      white-space: nowrap;
+    }
+    .status.on { background: var(--ok); }
+    .status.off { background: var(--warn); }
+
+    main { max-width: 1250px; margin: 0 auto; padding: 1.5rem; }
+
+    .field { display: flex; flex-direction: column; gap: .25rem; }
+    .field label { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .field input, .field select {
+      padding: .5rem .65rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      font-size: .88rem;
+      background: #fff;
+      color: var(--text);
+    }
+    .presets { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .btn-preset {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 999px;
+      padding: .4rem .8rem;
+      font-size: .8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .btn-preset:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-preset.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .cards {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      margin-bottom: 1.5rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.1rem 1.25rem;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .card .label {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: .45rem;
+    }
+    .card .value { font-size: 2.1rem; font-weight: 800; line-height: 1.05; }
+    .card .sub { margin-top: .35rem; font-size: .8rem; color: var(--muted); }
+    .card.alert { border-color: var(--warn); background: #fff5f5; }
+    .card.alert .value { color: var(--warn); }
+    .badge {
+      display: inline-block;
+      font-size: .7rem;
+      font-weight: 700;
+      padding: .15rem .5rem;
+      border-radius: 999px;
+      margin-left: .4rem;
+      vertical-align: middle;
+    }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.warn { background: #fee2e2; color: #991b1b; }
+
+    .led-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.1rem 1.25rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .led-left { display: flex; align-items: center; gap: 1rem; }
+    .led-bulb {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      border: 3px solid #94a3b8;
+      transition: all .25s;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,.15);
+    }
+    .led-bulb.on {
+      background: #22c55e;
+      border-color: #16a34a;
+      box-shadow: 0 0 18px rgba(34, 197, 94, .75);
+    }
+    .led-info h3 { margin: 0 0 .2rem; font-size: 1rem; }
+    .led-info p { margin: 0; font-size: .8rem; color: var(--muted); }
+    .led-actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: .65rem 1.25rem;
+      font-weight: 700;
+      font-size: .9rem;
+      cursor: pointer;
+      color: #fff;
+      transition: transform .08s, opacity .15s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:hover { opacity: .92; }
+    .btn-on { background: var(--ok); }
+    .btn-off { background: var(--warn); }
+    #led_status { font-size: .84rem; color: var(--muted); margin-left: .25rem; }
+
+    .stats-grid {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      margin-bottom: 1.5rem;
+    }
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: .8rem 1rem;
+      box-shadow: 0 1px 4px rgba(15,23,42,.04);
+      font-size: .82rem;
+    }
+    .stat-box strong { display: block; font-size: .72rem; text-transform: uppercase; color: var(--muted); margin-bottom: .25rem; }
+    .stat-box span { font-weight: 700; font-size: .95rem; }
+
+    .charts-grid {
+      display: grid;
+      gap: 1.5rem;
+      grid-template-columns: 1fr;
+      margin-bottom: 1.5rem;
+    }
+    @media (min-width: 820px) {
+      .charts-grid { grid-template-columns: 1fr 1fr; }
+    }
+    .chart-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.1rem;
+      height: 370px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+    .chart-wrap h3 { margin: 0 0 .8rem; font-size: .95rem; display: flex; justify-content: space-between; align-items: center; }
+    .chart-canvas-wrap { position: relative; flex: 1; min-height: 0; }
+    .chart-empty {
+      position: absolute; inset: 0;
+      display: none;
+      align-items: center; justify-content: center;
+      color: var(--muted);
+      font-size: .85rem;
+      background: rgba(255,255,255,.7);
+    }
+    .chart-wrap.no-data .chart-empty { display: flex; }
+
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.1rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 2rem;
+    }
+    .table-header {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem;
+    }
+    .table-header h3 { margin: 0; font-size: .95rem; }
+    .btn-export {
+      border: 1px solid var(--border); background: #f8fafc; color: var(--text);
+      border-radius: 8px; padding: .45rem .8rem; font-size: .8rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-export:hover { border-color: var(--accent); color: var(--accent); }
+    .table-scroll { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { border-collapse: collapse; width: 100%; font-size: .86rem; }
+    th, td { padding: .55rem .8rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th {
+      position: sticky; top: 0;
+      background: #f8fafc; color: var(--muted);
+      font-size: .72rem; text-transform: uppercase; letter-spacing: .05em;
+      z-index: 1;
+    }
+    tr:last-child td { border-bottom: none; }
+    .val-ok { color: #166534; font-weight: 600; }
+    .val-warn { color: #991b1b; font-weight: 700; }
+    #empty { text-align: center; color: var(--muted); padding: 1rem 0 0; display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <div>
+        <h1>Cold Chain — Tableau de bord IoT</h1>
+        <div class="subtitle">DHT11 via MQTT · ESP8266 · Stockage Django</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <a href="/incident/archive/" class="archive-link">📁 Archive incidents</a>
+      <span id="status" class="status">Chargement…</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- KPI Cards -->
+    <section class="cards">
+      <article class="card" id="card-temp">
+        <div class="label">🌡 Température <span id="temp-badge" class="badge ok">OK</span></div>
+        <p class="value"><span id="temp">--</span> °C</p>
+        <p class="sub" id="temp-sub">Seuil d'alerte : > 25 °C</p>
+      </article>
+      <article class="card" id="card-hum">
+        <div class="label">💧 Humidité <span id="hum-badge" class="badge ok">OK</span></div>
+        <p class="value"><span id="hum">--</span> %</p>
+        <p class="sub" id="hum-sub">Plage sûre : 40 – 70 %</p>
+      </article>
+      <article class="card">
+        <div class="label">🕒 Dernière mesure</div>
+        <p class="value" id="last" style="font-size:1.45rem;">--</p>
+        <p class="sub" id="lastDate">--</p>
+      </article>
+      <article class="card">
+        <div class="label">📊 Mesures affichées</div>
+        <p class="value" id="count">0</p>
+        <p class="sub" id="countSub">sur 0 au total</p>
+      </article>
+    </section>
+
+    <!-- LED control -->
+    <section class="led-panel">
+      <div class="led-left">
+        <div id="led-bulb" class="led-bulb"></div>
+        <div class="led-info">
+          <h3>Commande LED (MQTT)</h3>
+          <p>Topic : <code>devices/esp8266-001/cmd/led</code></p>
+        </div>
+      </div>
+      <div class="led-actions">
+        <button class="btn btn-on" onclick="sendLed('ON')">LED ON</button>
+        <button class="btn btn-off" onclick="sendLed('OFF')">LED OFF</button>
+        <span id="led_status">Aucune commande envoyée</span>
+      </div>
+    </section>
+
+    <!-- Incident panel -->
+    <section class="led-panel" style="flex-direction:column;align-items:stretch;gap:1rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+        <div>
+          <h3 style="margin:0;">Supervision — Incident</h3>
+          <p id="incidentState" style="margin:.3rem 0 0;font-weight:700;">Pas d'incident</p>
+        </div>
+        <div style="font-size:.9rem;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;">
+          <span>Compteur alertes : <strong id="incidentCounter">0</strong></span>
+          <span>Temp. max incident : <strong id="incidentTempMax">--</strong> °C</span>
+          <a href="/incident/archive/"
+             style="display:inline-block;padding:.35rem .7rem;background:#0f4c75;color:#fff;
+                    border-radius:8px;text-decoration:none;font-size:.8rem;font-weight:600;">
+            📁 Voir l'archive
+          </a>
+        </div>
+      </div>
+      <div id="operatorsContainer" style="display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));"></div>
+    </section>
+
+    <!-- Period stats -->
+    <section class="stats-grid">
+      <div class="stat-box"><strong>Temp. min (période)</strong><span id="tmin">--</span></div>
+      <div class="stat-box"><strong>Temp. max (période)</strong><span id="tmax">--</span></div>
+      <div class="stat-box"><strong>Temp. moyenne</strong><span id="tavg">--</span></div>
+      <div class="stat-box"><strong>Hum. min (période)</strong><span id="hmin">--</span></div>
+      <div class="stat-box"><strong>Hum. max (période)</strong><span id="hmax">--</span></div>
+      <div class="stat-box"><strong>Hum. moyenne</strong><span id="havg">--</span></div>
+    </section>
+
+    <!-- Charts -->
+    <section class="charts-grid">
+      <div class="chart-wrap" id="wrap-temp">
+        <h3>Évolution de la Température (°C)</h3>
+        <div class="chart-canvas-wrap">
+          <canvas id="chart-temp"></canvas>
+          <div class="chart-empty">Aucune mesure sur cette période</div>
+        </div>
+      </div>
+      <div class="chart-wrap" id="wrap-hum">
+        <h3>Évolution de l'Humidité (%)</h3>
+        <div class="chart-canvas-wrap">
+          <canvas id="chart-hum"></canvas>
+          <div class="chart-empty">Aucune mesure sur cette période</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Measurements table + date filter -->
+    <section class="table-wrap">
+      <div class="table-header">
+        <h3>Dernières mesures <span id="tableNote" style="font-weight:400;color:var(--muted);font-size:.8rem;"></span></h3>
+        <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;">
+          <select id="refreshSelect" style="padding:.4rem;border:1px solid var(--border);border-radius:8px;">
+            <option value="2000">2 s</option>
+            <option value="5000" selected>5 s</option>
+            <option value="10000">10 s</option>
+            <option value="0">Pause</option>
+          </select>
+          <button class="btn-export" onclick="exportCSV()">⬇ Exporter CSV</button>
+        </div>
+      </div>
+
+      <!-- Date filter for table only -->
+      <div style="display:flex;flex-wrap:wrap;gap:.8rem;align-items:flex-end;padding:.7rem 0;border-bottom:1px solid var(--border);margin-bottom:.8rem;">
+        <div class="field">
+          <label for="dateFrom">Du</label>
+          <input type="datetime-local" id="dateFrom">
+        </div>
+        <div class="field">
+          <label for="dateTo">Au</label>
+          <input type="datetime-local" id="dateTo">
+        </div>
+        <div class="presets" id="presets">
+          <button class="btn-preset active" data-range="all">Tout</button>
+          <button class="btn-preset" data-range="today">Aujourd'hui</button>
+          <button class="btn-preset" data-range="24h">24 h</button>
+          <button class="btn-preset" data-range="7d">7 jours</button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Date &amp; heure</th>
+              <th>Température (°C)</th>
+              <th>Humidité (%)</th>
+              <th>État</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+
+      <p id="empty" style="display:none;">Aucune mesure pour cette période.</p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    // -------- Config --------
+    const API_URL    = "/list/";
+    const MAX_POINTS = 80;
+    const TEMP_MIN = 0, TEMP_MAX = 25;
+    const HUM_MIN  = 0, HUM_MAX  = 100;
+
+    // -------- State --------
+    let allRows = [];
+    let refreshTimer = null;
+    let currentInterval = 5000;
+
+    // -------- Utilities --------
+    function parseDate(s) {
+      if (!s) return new Date(NaN);
+      return new Date(String(s).replace(/(\.\d{3})\d+/, "$1"));
+    }
+    function fmtFull(dateStr) {
+      const d = parseDate(dateStr);
+      if (isNaN(d)) return "--";
+      return d.toLocaleString("fr-FR", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+      });
+    }
+    function fmtTick(dateStr, withDate) {
+      const d = parseDate(dateStr);
+      if (isNaN(d)) return "--";
+      return withDate
+        ? d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " +
+          d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", hour12: false })
+        : d.toLocaleTimeString("fr-FR", { hour12: false });
+    }
+    function sinceText(dateStr) {
+      const t = parseDate(dateStr).getTime();
+      const s = Math.floor((Date.now() - t) / 1000);
+      if (isNaN(s) || s < 0) return "--";
+      if (s < 60) return `il y a ${s} s`;
+      if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
+      if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
+      return `il y a ${Math.floor(s / 86400)} j`;
+    }
+    function toLocalInput(d) {
+      const p = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    // -------- Threshold line plugin --------
+    const thresholdPlugin = {
+      id: "thresholdLines",
+      afterDatasetsDraw(chart, args, opts) {
+        if (!opts || !opts.lines) return;
+        const { ctx, chartArea: { top, bottom, left, right }, scales: { y } } = chart;
+        ctx.save();
+        opts.lines.forEach(line => {
+          const yPos = y.getPixelForValue(line.value);
+          if (isNaN(yPos) || yPos < top || yPos > bottom) return;
+          ctx.beginPath();
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = line.color;
+          ctx.lineWidth = 1.3;
+          ctx.moveTo(left, yPos);
+          ctx.lineTo(right, yPos);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = line.color;
+          ctx.font = "600 11px system-ui, sans-serif";
+          ctx.fillText(line.label, left + 6, yPos - 4);
+        });
+        ctx.restore();
+      }
+    };
+    Chart.register(thresholdPlugin);
+
+    // -------- Charts --------
+    const chartTemp = new Chart(document.getElementById("chart-temp"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [{
+          label: "Température (°C)",
+          data: [],
+          borderColor: "#ea580c",
+          backgroundColor: "rgba(234, 88, 12, .12)",
+          borderWidth: 2,
+          tension: .35,
+          pointRadius: 2,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: {
+          legend: { display: false },
+          thresholdLines: {
+            lines: [
+              { value: TEMP_MIN, color: "#0284c7", label: "Min " + TEMP_MIN + "°C" },
+              { value: TEMP_MAX, color: "#dc2626", label: "Max " + TEMP_MAX + "°C" }
+            ]
+          }
+        },
+        scales: {
+          x: { ticks: { maxTicksLimit: 8, font: { size: 11 } }, grid: { display: false } },
+          y: { title: { display: true, text: "°C" }, grid: { color: "rgba(0,0,0,.05)" } }
+        }
+      }
+    });
+
+    const chartHum = new Chart(document.getElementById("chart-hum"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [{
+          label: "Humidité (%)",
+          data: [],
+          borderColor: "#0284c7",
+          backgroundColor: "rgba(2, 132, 199, .12)",
+          borderWidth: 2,
+          tension: .35,
+          pointRadius: 2,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: {
+          legend: { display: false },
+          thresholdLines: {
+            lines: [
+              { value: HUM_MIN, color: "#0284c7", label: "Min " + HUM_MIN + "%" },
+              { value: HUM_MAX, color: "#dc2626", label: "Max " + HUM_MAX + "%" }
+            ]
+          }
+        },
+        scales: {
+          x: { ticks: { maxTicksLimit: 8, font: { size: 11 } }, grid: { display: false } },
+          y: { title: { display: true, text: "%" }, grid: { color: "rgba(0,0,0,.05)" } }
+        }
+      }
+    });
+
+    // -------- Date filter (table only) --------
+    const dateFrom = document.getElementById("dateFrom");
+    const dateTo   = document.getElementById("dateTo");
+    const presets  = document.getElementById("presets");
+
+    function getTableFilteredRows() {
+      const from = dateFrom.value ? new Date(dateFrom.value).getTime() : null;
+      const to   = dateTo.value   ? new Date(dateTo.value).getTime()   : null;
+      return allRows.filter(r => {
+        const t = parseDate(r.date).getTime();
+        if (isNaN(t)) return true;
+        if (from !== null && t < from) return false;
+        if (to !== null && t > to) return false;
+        return true;
+      });
+    }
+
+    function setPresetActive(range) {
+      presets.querySelectorAll(".btn-preset").forEach(b => {
+        b.classList.toggle("active", b.dataset.range === range);
+      });
+    }
+
+    presets.addEventListener("click", e => {
+      const btn = e.target.closest(".btn-preset");
+      if (!btn) return;
+      const range = btn.dataset.range;
+      const now = new Date();
+
+      if (range === "all") {
+        dateFrom.value = "";
+        dateTo.value = "";
+      } else if (range === "today") {
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+        const end   = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+        dateFrom.value = toLocalInput(start);
+        dateTo.value   = toLocalInput(end);
+      } else if (range === "24h") {
+        dateFrom.value = toLocalInput(new Date(now.getTime() - 24 * 3600 * 1000));
+        dateTo.value   = toLocalInput(now);
+      } else if (range === "7d") {
+        dateFrom.value = toLocalInput(new Date(now.getTime() - 7 * 24 * 3600 * 1000));
+        dateTo.value   = toLocalInput(now);
+      }
+      setPresetActive(range);
+      render();
+    });
+
+    [dateFrom, dateTo].forEach(input => {
+      input.addEventListener("change", () => {
+        setPresetActive("");
+        render();
+      });
+    });
+
+    // -------- Auto refresh --------
+    const refreshSelect = document.getElementById("refreshSelect");
+    refreshSelect.addEventListener("change", () => {
+      currentInterval = parseInt(refreshSelect.value, 10);
+      if (refreshTimer) clearInterval(refreshTimer);
+      if (currentInterval > 0) refreshTimer = setInterval(fetchData, currentInterval);
+    });
+
+    // -------- Fetch & render --------
+    const statusEl = document.getElementById("status");
+
+    async function fetchData() {
+      try {
+        const r = await fetch(API_URL, { cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const payload = await r.json();
+        allRows = (payload.data || []).slice().sort((a, b) => parseDate(a.date) - parseDate(b.date));
+        render();
+        statusEl.textContent = "En ligne — " + new Date().toLocaleTimeString("fr-FR");
+        statusEl.className = "status on";
+      } catch (e) {
+        statusEl.textContent = "Hors ligne — " + e.message;
+        statusEl.className = "status off";
+      }
+    }
+
+    function render() {
+      // Cards, graphs, stats, incidents use ALL rows
+      const filtered = allRows;
+      const total = allRows.length;
+      // Table uses its own date filter
+      const tableRows = getTableFilteredRows();
+
+      document.getElementById("count").textContent = tableRows.length;
+      document.getElementById("countSub").textContent = `sur ${total} au total`;
+      document.getElementById("empty").style.display = tableRows.length ? "none" : "block";
+
+      const wrapTemp = document.getElementById("wrap-temp");
+      const wrapHum  = document.getElementById("wrap-hum");
+
+      if (filtered.length === 0) {
+        document.getElementById("temp").textContent = "--";
+        document.getElementById("hum").textContent = "--";
+        document.getElementById("last").textContent = "--";
+        document.getElementById("lastDate").textContent = "--";
+        ["tmin","tmax","tavg","hmin","hmax","havg"].forEach(id => document.getElementById(id).textContent = "--");
+        ["card-temp","card-hum"].forEach(id => document.getElementById(id).classList.remove("alert"));
+        wrapTemp.classList.add("no-data");
+        wrapHum.classList.add("no-data");
+        chartTemp.data.labels = [];
+        chartTemp.data.datasets[0].data = [];
+        chartTemp.update("none");
+        chartHum.data.labels = [];
+        chartHum.data.datasets[0].data = [];
+        chartHum.update("none");
+        document.getElementById("rows").innerHTML = "";
+        document.getElementById("tableNote").textContent = "";
+        return;
+      }
+
+      const last = filtered[filtered.length - 1];
+      processIncident(last);
+      const t = Number(last.temperature);
+      const h = Number(last.humidity);
+
+      document.getElementById("temp").textContent = t.toFixed(1);
+      document.getElementById("hum").textContent  = h.toFixed(1);
+      document.getElementById("last").textContent = sinceText(last.date);
+      document.getElementById("lastDate").textContent = fmtFull(last.date);
+
+      const tempAlert = t < TEMP_MIN || t > TEMP_MAX;
+      const humAlert  = h < HUM_MIN || h > HUM_MAX;
+
+      document.getElementById("card-temp").classList.toggle("alert", tempAlert);
+      document.getElementById("card-hum").classList.toggle("alert", humAlert);
+      const tb = document.getElementById("temp-badge");
+      tb.textContent = tempAlert ? "ALERTE" : "OK";
+      tb.className = "badge " + (tempAlert ? "warn" : "ok");
+      const hb = document.getElementById("hum-badge");
+      hb.textContent = humAlert ? "ALERTE" : "OK";
+      hb.className = "badge " + (humAlert ? "warn" : "ok");
+
+      // Stats (all rows)
+      const temps = filtered.map(r => Number(r.temperature)).filter(n => !isNaN(n));
+      const hums  = filtered.map(r => Number(r.humidity)).filter(n => !isNaN(n));
+      const avg = arr => arr.length ? (arr.reduce((a,b)=>a+b,0)/arr.length) : NaN;
+      const set = (id, val, unit) => {
+        document.getElementById(id).textContent = isNaN(val) ? "--" : val.toFixed(1) + unit;
+      };
+      set("tmin", Math.min(...temps), " °C");
+      set("tmax", Math.max(...temps), " °C");
+      set("tavg", avg(temps), " °C");
+      set("hmin", Math.min(...hums), " %");
+      set("hmax", Math.max(...hums), " %");
+      set("havg", avg(hums), " %");
+
+      // Charts (last MAX_POINTS of all rows)
+      const shown = filtered.slice(-MAX_POINTS);
+      const spanMs = parseDate(shown[shown.length - 1].date) - parseDate(shown[0].date);
+      const withDate = spanMs > 24 * 3600 * 1000;
+      const labels = shown.map(r => fmtTick(r.date, withDate));
+
+      chartTemp.data.labels = labels;
+      chartTemp.data.datasets[0].data = shown.map(r => Number(r.temperature));
+      chartTemp.update("none");
+      wrapTemp.classList.remove("no-data");
+
+      chartHum.data.labels = labels;
+      chartHum.data.datasets[0].data = shown.map(r => Number(r.humidity));
+      chartHum.update("none");
+      wrapHum.classList.remove("no-data");
+
+      // Table (filtered rows, newest first, max 100)
+      const tbody = document.getElementById("rows");
+      tbody.innerHTML = "";
+
+      const tableSlice = tableRows.slice().reverse().slice(0, 100);
+      document.getElementById("tableNote").textContent =
+        tableRows.length > 100
+          ? `(100 plus récentes sur ${tableRows.length})`
+          : `(${tableRows.length} mesure(s))`;
+
+      tableSlice.forEach(x => {
+        const tv = Number(x.temperature);
+        const hv = Number(x.humidity);
+        const tOk = tv >= TEMP_MIN && tv <= TEMP_MAX;
+        const hOk = hv >= HUM_MIN && hv <= HUM_MAX;
+        const stateOk = tOk && hOk;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${fmtFull(x.date)}</td>
+          <td class="${tOk ? "val-ok" : "val-warn"}">${tv.toFixed(1)} °C</td>
+          <td class="${hOk ? "val-ok" : "val-warn"}">${hv.toFixed(1)} %</td>
+          <td>${stateOk ? '<span class="badge ok">Normal</span>' : '<span class="badge warn">Alerte</span>'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // -------- LED control --------
+    function sendLed(cmd) {
+      const ledStatus = document.getElementById("led_status");
+      const bulb = document.getElementById("led-bulb");
+      fetch(`/api/led/?cmd=${cmd}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.status === "ok") {
+            ledStatus.textContent = "Commande envoyée : " + data.cmd;
+            bulb.classList.toggle("on", data.cmd === "ON");
+          } else {
+            ledStatus.textContent = "Erreur d'envoi";
+          }
+        })
+        .catch(() => {
+          ledStatus.textContent = "Erreur réseau";
+        });
+    }
+
+    // -------- CSV export (uses table filter) --------
+    function exportCSV() {
+      const rows = getTableFilteredRows();
+      if (!rows.length) return;
+      const header = "date,temperature,humidity\n";
+      const body = rows.map(r =>
+        `${parseDate(r.date).toISOString()},${r.temperature},${r.humidity}`
+      ).join("\n");
+      const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mesures_dht11.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // -------- Incident / Opérateurs (Étapes 1 & 2) --------
+    const INCIDENT_MIN = 2;
+    const INCIDENT_MAX = 8;
+    const LS_KEY = "coldchain_incident_state_v1";
+
+    let incident = {
+      active: false,
+      start: null,
+      counter: 0,
+      tempMax: -Infinity,
+      lastMeasurementKey: null,
+      operators: {
+        1: { ack: false, comment: "" },
+        2: { ack: false, comment: "" },
+        3: { ack: false, comment: "" }
+      }
+    };
+
+    function loadIncidentState() {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        try { incident = Object.assign(incident, JSON.parse(raw)); } catch(e) {}
+      }
+    }
+    function saveIncidentState() {
+      localStorage.setItem(LS_KEY, JSON.stringify(incident));
+    }
+    function clearOperators() {
+      incident.operators = {
+        1: { ack: false, comment: "" },
+        2: { ack: false, comment: "" },
+        3: { ack: false, comment: "" }
+      };
+    }
+    function measurementKey(r) {
+      return r.id ? `id:${r.id}` : `date:${r.date}`;
+    }
+
+    function processIncident(last) {
+      const key = measurementKey(last);
+      if (incident.lastMeasurementKey === key) {
+        renderIncidentUI();
+        return;
+      }
+      incident.lastMeasurementKey = key;
+
+      const t = Number(last.temperature);
+      const isOut = t < INCIDENT_MIN || t > INCIDENT_MAX;
+
+      if (isOut) {
+        if (!incident.active) {
+          incident.active = true;
+          incident.start = last.date;
+          incident.counter = 0;
+          incident.tempMax = -Infinity;
+          clearOperators();
+        }
+        incident.counter += 1;
+        incident.tempMax = Math.max(incident.tempMax, t);
+        saveIncidentState();
+        renderIncidentUI();
+      } else if (incident.active) {
+        saveIncidentToDatabase()
+          .then(() => {
+            incident.active = false;
+            incident.start = null;
+            incident.counter = 0;
+            incident.tempMax = -Infinity;
+            clearOperators();
+            saveIncidentState();
+            renderIncidentUI();
+          })
+          .catch(err => {
+            console.error(err);
+          });
+      } else {
+        renderIncidentUI();
+      }
+    }
+
+    function renderIncidentUI() {
+      const stateEl = document.getElementById("incidentState");
+      if (!stateEl) return;
+      const counterEl = document.getElementById("incidentCounter");
+      const tempMaxEl = document.getElementById("incidentTempMax");
+      const container = document.getElementById("operatorsContainer");
+
+      stateEl.textContent = incident.active ? "Incident en cours" : "Pas d'incident";
+      stateEl.style.color = incident.active ? "#dc2626" : "#16a34a";
+      counterEl.textContent = incident.counter;
+      tempMaxEl.textContent = isFinite(incident.tempMax) ? incident.tempMax.toFixed(1) : "--";
+
+      container.innerHTML = "";
+      if (!incident.active || incident.counter <= 0) return;
+
+      const ops = [1];
+      if (incident.counter > 3) ops.push(2);
+      if (incident.counter > 6) ops.push(3);
+
+      ops.forEach(op => {
+        const data = incident.operators[op];
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <h2>Opérateur ${op}</h2>
+          <label style="display:flex;gap:.5rem;align-items:center;margin:.5rem 0;">
+            <input type="checkbox" ${data.ack ? "checked" : ""} onchange="updateOperator(${op}, 'ack', this.checked)">
+            Accusé de réception
+          </label>
+          <textarea rows="2" style="width:100%;padding:.4rem;border:1px solid var(--border);border-radius:6px;"
+            placeholder="Commentaire opérateur ${op}..."
+            oninput="updateOperator(${op}, 'comment', this.value)">${data.comment || ""}</textarea>
+          <button class="btn" style="margin-top:.6rem;background:#0f4c75;"
+            onclick="validateOperator(${op})">Valider</button>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function updateOperator(op, field, value) {
+      incident.operators[op][field] = value;
+      saveIncidentState();
+    }
+    function validateOperator(op) {
+      incident.operators[op].ack = true;
+      saveIncidentState();
+      renderIncidentUI();
+    }
+
+    async function saveIncidentToDatabase() {
+      const payload = {
+        date_debut: incident.start,
+        date_fin: new Date().toISOString(),
+        compteur: incident.counter,
+        temperature_max: isFinite(incident.tempMax) ? incident.tempMax : 0,
+        accuse_op1: incident.operators[1].ack,
+        commentaire_op1: incident.operators[1].comment || "",
+        accuse_op2: incident.operators[2].ack,
+        commentaire_op2: incident.operators[2].comment || "",
+        accuse_op3: incident.operators[3].ack,
+        commentaire_op3: incident.operators[3].comment || ""
+      };
+
+      console.log("POST /api/incident/save/", payload);
+
+      const res = await fetch("/api/incident/save/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const text = await res.text();
+      console.log("Save incident response:", res.status, text);
+
+      if (!res.ok) {
+        throw new Error("Save incident failed: " + res.status + " " + text);
+      }
+    }
+
+    // -------- Init --------
+    loadIncidentState();
+    renderIncidentUI();
+    fetchData();
+    refreshTimer = setInterval(fetchData, currentInterval);
+  </script>
+</body>
+</html>

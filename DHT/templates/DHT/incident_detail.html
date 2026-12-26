@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Détails incident</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#eef2f7;margin:0;padding:1.5rem;color:#1e293b}
+    .box{background:#fff;padding:1.2rem;border-radius:12px;max-width:700px}
+    h1{color:#0b3d5c}
+    p{margin:.4rem 0}
+    strong{display:inline-block;min-width:180px}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Incident #{{ incident.id }}</h1>
+    <p><strong>Date début :</strong> {{ incident.date_debut }}</p>
+    <p><strong>Date fin :</strong> {{ incident.date_fin }}</p>
+    <p><strong>Compteur :</strong> {{ incident.compteur }}</p>
+    <p><strong>Température max :</strong> {{ incident.temperature_max }} °C</p>
+
+    <hr>
+    <h3>Opérateurs</h3>
+    <p><strong>Opérateur 1 :</strong> Accusé = {{ incident.accuse_op1 }} — {{ incident.commentaire_op1|default:"—" }}</p>
+    <p><strong>Opérateur 2 :</strong> Accusé = {{ incident.accuse_op2 }} — {{ incident.commentaire_op2|default:"—" }}</p>
+    <p><strong>Opérateur 3 :</strong> Accusé = {{ incident.accuse_op3 }} — {{ incident.commentaire_op3|default:"—" }}</p>
+  </div>
+  <p style="margin-top:1rem;"><a href="/incident/archive/">← Retour archive</a></p>
+</body>
+</html>

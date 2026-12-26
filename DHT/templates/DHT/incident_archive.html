@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Archive des incidents</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#eef2f7;margin:0;padding:1.5rem;color:#1e293b}
+    h1{color:#0b3d5c}
+    table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden}
+    th,td{padding:.7rem;border-bottom:1px solid #dbe3ec;text-align:left}
+    th{background:#f8fafc;color:#64748b;text-transform:uppercase;font-size:.75rem}
+    a{color:#0f4c75;font-weight:600}
+  </style>
+</head>
+<body>
+  <h1>Archive des incidents</h1>
+  <p><a href="/dashboard/">← Retour au dashboard</a></p>
+  <table>
+    <thead>
+      <tr>
+        <th>Date début</th>
+        <th>Date fin</th>
+        <th>Compteur</th>
+        <th>Température max</th>
+        <th>Détails</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for inc in incidents %}
+      <tr>
+        <td>{{ inc.date_debut }}</td>
+        <td>{{ inc.date_fin }}</td>
+        <td>{{ inc.compteur }}</td>
+        <td>{{ inc.temperature_max }} °C</td>
+        <td><a href="/incident/{{ inc.id }}/">Voir détails</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5">Aucun incident enregistré.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>
